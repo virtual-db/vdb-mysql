@@ -3,8 +3,8 @@ module github.com/virtual-db/vdb-mysql
 go 1.27.4
 
 require (
-	github.com/virtual-db/vdb-core v0.1.0-alpha.4.0.20261128171713-4ae402b88289
-	github.com/virtual-db/vdb-mysql-engine v0.1.0-alpha.4.0.20261128172451-88bf7183b92e
+	github.com/virtual-db/vdb-core v0.1.0-alpha.4.0.20261128191330-5f73e5eb16c2
+	github.com/virtual-db/vdb-mysql-engine v0.1.0-alpha.4.0.20261128191545-24416f28712a
 )
 
 require (
