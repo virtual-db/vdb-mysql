@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/virtual-db/vdb-core v0.1.0-alpha.5
-	github.com/virtual-db/vdb-mysql-engine v0.1.0-alpha.5
+	github.com/virtual-db/vdb-mysql-engine v0.1.0-alpha.6
 )
 
 require (
