@@ -3,7 +3,8 @@
 // The generator (plan doc 15 §3, Generator): a deterministic list of steps
 // for one seed. Writes build every Delta state VDB has (Source rows updated
 // and deleted, Delta rows inserted and changed, primary-key changes,
-// unique-key and foreign-key collisions, cascades, keyless duplicates,
+// unique-key and foreign-key collisions, cascades, keyless duplicates
+// and keyless rows found through an index,
 // multi-table writes, INSERT ... SELECT, REPLACE, ON DUPLICATE KEY UPDATE,
 // TRUNCATE) inside autocommit statements and explicit transactions with
 // savepoints; reads exercise every read shape (point, range, ordered and
@@ -117,6 +118,7 @@ func (g *gen) tx() []Step {
 func (g *gen) a() string  { return g.s.T("a") }
 func (g *gen) b() string  { return g.s.T("b") }
 func (g *gen) c() string  { return g.s.T("c") }
+func (g *gen) n() string  { return g.s.T("n") }
 func (g *gen) d() string  { return g.s.T("d") }
 func (g *gen) sT() string { return g.s.T("s") }
 
@@ -160,12 +162,15 @@ func (g *gen) aRow(id int) string {
 		id, g.r.Intn(20), str(g.r), str(g.r), g.r.Intn(5), g.r.Intn(900), 1+g.r.Intn(27), u, "xyz"[g.r.Intn(3)], g.r.Intn(50), g.r.Intn(90))
 }
 
+// nu is a value of _n's nullable unique column: mostly one a Source row has.
+func (g *gen) nu() int { return 1 + g.r.Intn(rowsN+15) }
+
 const aCols = "(id, k, s, ci, l, n, t, ts, u, e, j, f)"
 
 func (g *gen) write() Step {
-	a, b, c, d := g.a(), g.b(), g.c(), g.d()
+	a, b, c, d, n := g.a(), g.b(), g.c(), g.d(), g.n()
 	w := func(sql string, tables ...string) Step { return Step{SQL: sql, Kind: Write, Tables: tables} }
-	switch g.r.Intn(22) {
+	switch g.r.Intn(27) {
 	case 0:
 		return w(fmt.Sprintf("INSERT INTO %s %s VALUES %s", a, aCols, g.aRow(g.aid())), a)
 	case 1:
@@ -173,17 +178,17 @@ func (g *gen) write() Step {
 	case 2:
 		return w(fmt.Sprintf("INSERT IGNORE INTO %s %s VALUES %s, %s", a, aCols, g.aRow(g.aid()), g.aRow(g.aid())), a)
 	case 3:
-		return w(fmt.Sprintf("INSERT INTO %s %s VALUES %s AS nw ON DUPLICATE KEY UPDATE k = %s.k + 1, s = nw.s", a, aCols, g.aRow(g.aid()), a), a, b)
+		return w(fmt.Sprintf("INSERT INTO %s %s VALUES %s AS nw ON DUPLICATE KEY UPDATE k = %s.k + 1, s = nw.s", a, aCols, g.aRow(g.aid()), a), a, b, n)
 	case 4:
-		return w(fmt.Sprintf("REPLACE INTO %s %s VALUES %s", a, aCols, g.aRow(g.aid())), a, b)
+		return w(fmt.Sprintf("REPLACE INTO %s %s VALUES %s", a, aCols, g.aRow(g.aid())), a, b, n)
 	case 5:
 		return w(fmt.Sprintf("UPDATE %s SET k = k + 1, s = %s WHERE %s", a, str(g.r), g.pred()), a)
 	case 6:
 		return w(fmt.Sprintf("UPDATE %s SET n = n + 1.25, ci = %s WHERE %s ORDER BY id LIMIT %d", a, str(g.r), g.pred(), 1+g.r.Intn(6)), a)
 	case 7:
-		return w(fmt.Sprintf("UPDATE %s SET id = id + 1 WHERE id = %d", a, g.aid()), a, b)
+		return w(fmt.Sprintf("UPDATE %s SET id = id + 1 WHERE id = %d", a, g.aid()), a, b, n)
 	case 8:
-		return w(fmt.Sprintf("DELETE FROM %s WHERE %s", a, g.pred()), a, b)
+		return w(fmt.Sprintf("DELETE FROM %s WHERE %s", a, g.pred()), a, b, n)
 	case 9:
 		return w(fmt.Sprintf("UPDATE %s SET u = %d WHERE id = %d", a, 7*g.r.Intn(g.s.RowsA+40), g.aid()), a)
 	case 10:
@@ -215,6 +220,28 @@ func (g *gen) write() Step {
 		return w(fmt.Sprintf("UPDATE %s SET h = h + 1 WHERE g = '%s' AND h < %d", d, []string{"abc", "b", "zz"}[g.r.Intn(3)], uint64(g.r.Intn(20))*1000003), d)
 	case 20:
 		return w(fmt.Sprintf("INSERT INTO %s %s SELECT id + 100001, k, s, ci, l, n, t, ts, NULL, e, j, f FROM %s WHERE %s ORDER BY id LIMIT 5", a, aCols, a, g.pred()), a)
+	case 21:
+		// A row gets a u or a parent, never both: when one row breaks the
+		// unique key and the foreign key together, VDB reports the foreign
+		// key (1452) where MySQL reports the duplicate (1062).
+		u, aid := "NULL", "NULL"
+		if g.r.Intn(3) != 0 {
+			u = fmt.Sprint(g.nu())
+		} else {
+			aid = fmt.Sprint(g.aid())
+		}
+		return w(fmt.Sprintf("INSERT INTO %s VALUES (%s, %d, %s, 'i%d')", n, u, g.r.Intn(8), aid, g.r.Intn(7)), n)
+	case 22:
+		return w(fmt.Sprintf("UPDATE %s SET u = %d WHERE u = %d", n, g.nu(), g.nu()), n)
+	case 23:
+		return w(fmt.Sprintf("UPDATE %s SET m = m + 1, w = 'u%d' WHERE u = %d", n, g.r.Intn(7), g.nu()), n)
+	case 24:
+		return w(fmt.Sprintf("DELETE FROM %s WHERE u IN (%d, %d, %d)", n, g.nu(), g.nu(), g.nu()), n)
+	case 25:
+		// Every row this matches is the same, so LIMIT 1 removes one of
+		// several identical rows whichever the server picks.
+		m := g.r.Intn(8)
+		return w(fmt.Sprintf("DELETE FROM %s WHERE u IS NULL AND m = %d AND a_id IS NULL AND w = 'd%d' LIMIT 1", n, m, m), n)
 	}
 	if g.r.Intn(4) == 0 {
 		return w("TRUNCATE TABLE "+c, c)
@@ -269,13 +296,13 @@ func (g *gen) sourceWrite() Step {
 }
 
 func (g *gen) read() Step {
-	a, b, c, d, s := g.a(), g.b(), g.c(), g.d(), g.sT()
+	a, b, c, d, n, s := g.a(), g.b(), g.c(), g.d(), g.n(), g.sT()
 	q := func(sql string, ordered bool) Step { return Step{SQL: sql, Kind: Read, Ordered: ordered} }
 	lock := ""
 	if g.inTx && g.r.Intn(4) == 0 {
 		lock = []string{" FOR UPDATE", " FOR SHARE"}[g.r.Intn(2)]
 	}
-	switch g.r.Intn(30) {
+	switch g.r.Intn(35) {
 	case 0:
 		return q(fmt.Sprintf("SELECT * FROM %s WHERE %s ORDER BY id%s", a, g.pred(), lock), true)
 	case 1:
@@ -285,7 +312,7 @@ func (g *gen) read() Step {
 	case 3:
 		return q(fmt.Sprintf("SELECT k, COUNT(*), SUM(n), MIN(s), MAX(t) FROM %s GROUP BY k HAVING COUNT(*) > %d ORDER BY k", a, g.r.Intn(3)), true)
 	case 4:
-		return q("SELECT COUNT(*) FROM "+[]string{a, b, c, d, s}[g.r.Intn(5)], false)
+		return q("SELECT COUNT(*) FROM "+[]string{a, b, c, d, n, s}[g.r.Intn(6)], false)
 	case 5:
 		return q(fmt.Sprintf("SELECT MIN(id), MAX(id), COUNT(u), COUNT(DISTINCT k) FROM %s", a), false)
 	case 6:
@@ -334,6 +361,16 @@ func (g *gen) read() Step {
 		return q(fmt.Sprintf("SELECT DISTINCT e, k FROM %s ORDER BY e, k", a), true)
 	case 28:
 		return q(fmt.Sprintf("SELECT * FROM %s WHERE q = %d ORDER BY id", s, g.r.Intn(15)), true)
+	case 29:
+		return q(fmt.Sprintf("SELECT * FROM %s WHERE u = %d%s", n, g.nu(), lock), false)
+	case 30:
+		return q(fmt.Sprintf("SELECT u, m, w FROM %s WHERE u IN (%d, %d, %d, %d)%s", n, g.nu(), g.nu(), g.nu(), g.nu(), lock), false)
+	case 31:
+		return q(fmt.Sprintf("SELECT * FROM %s FORCE INDEX (m) WHERE m = %d", n, g.r.Intn(9)), false)
+	case 32:
+		return q(fmt.Sprintf("SELECT m, w FROM %s FORCE INDEX (u) WHERE u IS NULL", n), false)
+	case 33:
+		return q(fmt.Sprintf("SELECT %s.id, %s.u, %s.m FROM %s JOIN %s ON %s.a_id = %s.id WHERE %s.k < %d", a, n, n, a, n, n, a, a, g.r.Intn(20)), false)
 	}
 	return q(fmt.Sprintf("SELECT %s.id, %s.r FROM %s JOIN %s ON %s.q = %s.k WHERE %s.id < %d ORDER BY %s.id, %s.id", a, s, a, s, s, a, a, g.r.Intn(80), a, s), true)
 }

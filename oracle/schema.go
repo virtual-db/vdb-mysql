@@ -1,7 +1,7 @@
 // Package oracle — schema.go
 //
 // The tables of one seed (plan doc 15 §3, Seeder). Every seed gets the same
-// five table shapes with seed-chosen sizes, actions and settings, created and
+// six table shapes with seed-chosen sizes, actions and settings, created and
 // filled identically on the Source and on the reference:
 //
 //	_a  integer primary key; binary, case-insensitive and latin1 strings;
@@ -10,6 +10,9 @@
 //	_b  AUTO_INCREMENT primary key (always given explicitly) and a foreign
 //	    key to _a with seed-chosen ON DELETE and ON UPDATE actions
 //	_c  no key at all, with duplicate rows (D-10)
+//	_n  no usable key either: its only unique key is nullable, with a second
+//	    index and a foreign key to _a, so rows known only by their whole
+//	    content are read through indexes and by column values (D-10)
 //	_d  composite binary-string and unsigned primary key
 //	_s  read-only for clients; only the Source writes it (Source-writes mode)
 //
@@ -46,6 +49,9 @@ var (
 	timeZones = []string{"+00:00", "-05:00", "+09:30"}
 )
 
+// rowsN is the number of rows of _n; their u values run from 1 to rowsN.
+const rowsN = 90
+
 // NewSchema chooses a seed's sizes, actions and settings.
 func NewSchema(prefix string, seed int64) *Schema {
 	r := rand.New(rand.NewSource(seed*31 + 7))
@@ -78,7 +84,7 @@ func str(r *rand.Rand) string {
 // DDL returns the statements that create the seed's tables.
 func (s *Schema) DDL() []string {
 	return []string{
-		fmt.Sprintf("DROP TABLE IF EXISTS %s, %s, %s, %s, %s", s.T("b"), s.T("a"), s.T("c"), s.T("d"), s.T("s")),
+		fmt.Sprintf("DROP TABLE IF EXISTS %s, %s, %s, %s, %s, %s", s.T("n"), s.T("b"), s.T("a"), s.T("c"), s.T("d"), s.T("s")),
 		fmt.Sprintf(`CREATE TABLE %s (
   id INT NOT NULL PRIMARY KEY,
   k INT NOT NULL,
@@ -102,6 +108,14 @@ func (s *Schema) DDL() []string {
   CONSTRAINT %s FOREIGN KEY (a_id) REFERENCES %s (id) ON DELETE %s ON UPDATE %s) ENGINE=InnoDB`,
 			s.T("b"), s.T("b")+"_fk", s.T("a"), s.OnDelete, s.OnUpdate),
 		fmt.Sprintf("CREATE TABLE %s (x INT, y VARCHAR(8) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin) ENGINE=InnoDB", s.T("c")),
+		fmt.Sprintf(`CREATE TABLE %s (
+  u INT NULL,
+  m INT NOT NULL,
+  a_id INT NULL,
+  w VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,
+  UNIQUE KEY u (u), KEY m (m), KEY a_id (a_id),
+  CONSTRAINT %s FOREIGN KEY (a_id) REFERENCES %s (id) ON DELETE %s ON UPDATE %s) ENGINE=InnoDB`,
+			s.T("n"), s.T("n")+"_fk", s.T("a"), s.OnDelete, s.OnUpdate),
 		fmt.Sprintf(`CREATE TABLE %s (
   g CHAR(3) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   h BIGINT UNSIGNED NOT NULL,
@@ -170,12 +184,24 @@ func (s *Schema) Rows() []string {
 		sv = append(sv, fmt.Sprintf("(%d, %d, 'r%d')", i, r.Intn(15), r.Intn(9)))
 	}
 	batch(s.T("s"), sv)
+	// Every third row has no u and repeats: identical rows are told apart
+	// only by how many there are.
+	var n []string
+	for i := 1; i <= rowsN; i++ {
+		m := r.Intn(8)
+		if i%3 == 0 {
+			n = append(n, fmt.Sprintf("(NULL, %d, NULL, 'd%d')", m, m))
+			continue
+		}
+		n = append(n, fmt.Sprintf("(%d, %d, %d, 'n%d')", i, m, 2*(1+r.Intn(s.RowsA)), r.Intn(7)))
+	}
+	batch(s.T("n"), n)
 	return out
 }
 
 // Tables lists the seed's tables, parents first.
 func (s *Schema) Tables() []string {
-	return []string{s.T("a"), s.T("b"), s.T("c"), s.T("d"), s.T("s")}
+	return []string{s.T("a"), s.T("b"), s.T("n"), s.T("c"), s.T("d"), s.T("s")}
 }
 
 // Checksum returns a statement that summarises a table's rows, so a write is
@@ -184,6 +210,7 @@ func (s *Schema) Checksum(table string) string {
 	cols := map[string]string{
 		s.T("a"): "id, k, s, ci, l, n, t, ts, u, e, j, f",
 		s.T("b"): "id, a_id, v, w",
+		s.T("n"): "u, m, a_id, w",
 		s.T("c"): "x, y",
 		s.T("d"): "g, h, val",
 		s.T("s"): "id, q, r",
