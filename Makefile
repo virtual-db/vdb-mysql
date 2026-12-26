@@ -13,9 +13,11 @@ image:
 	docker buildx build --target runtime --load -t vdb-mysql:dev .
 	docker buildx build --target reference --load -t vdb-mysql:reference .
 
+LIBS = --build-context engine-src=../vdb-mysql-engine --build-context storage-src=../vdb-mysql-storage --build-context daemon-src=../vdb-mysql-daemon
+
 image-local:
-	docker buildx build --build-context plugins-src=../vdb-mysql-plugins --target runtime --load -t vdb-mysql:dev .
-	docker buildx build --build-context plugins-src=../vdb-mysql-plugins --target reference --load -t vdb-mysql:reference .
+	docker buildx build $(LIBS) --build-context plugins-src=../vdb-mysql-plugins --target runtime --load -t vdb-mysql:dev .
+	docker buildx build $(LIBS) --build-context plugins-src=../vdb-mysql-plugins --target reference --load -t vdb-mysql:reference .
 
 oracle:
 	cd oracle && VDB_IMAGE=vdb-mysql:dev REFERENCE_IMAGE=vdb-mysql:reference ./run.sh
