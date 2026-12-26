@@ -13,7 +13,7 @@ image:
 	docker buildx build --target runtime --load -t vdb-mysql:dev .
 	docker buildx build --target reference --load -t vdb-mysql:reference .
 
-LIBS = --build-context engine-src=../vdb-mysql-engine --build-context storage-src=../vdb-mysql-storage --build-context daemon-src=../vdb-mysql-daemon
+LIBS = --build-context core-src=../vdb-core --build-context engine-src=../vdb-mysql-engine --build-context storage-src=../vdb-mysql-storage --build-context daemon-src=../vdb-mysql-daemon
 
 image-local:
 	docker buildx build $(LIBS) --build-context plugins-src=../vdb-mysql-plugins --target runtime --load -t vdb-mysql:dev .

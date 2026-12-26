@@ -21,6 +21,7 @@ require (
 	github.com/planetscale/vtprotobuf v0.6.1-0.20250313105119-ba97887b0a25 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/tidwall/btree v1.8.2 // indirect
+	github.com/virtual-db/vdb-core/types v0.0.0 // indirect
 	github.com/virtual-db/vdb-mysql-storage v0.0.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f // indirect
@@ -33,3 +34,7 @@ replace github.com/virtual-db/vdb-mysql-engine => ../vdb-mysql-engine
 replace github.com/virtual-db/vdb-mysql-storage => ../vdb-mysql-storage
 
 replace github.com/virtual-db/vdb-mysql-daemon => ../vdb-mysql-daemon
+
+replace github.com/virtual-db/vdb-core/types => ../vdb-core/types
+
+replace github.com/virtual-db/vdb-core => ../vdb-core

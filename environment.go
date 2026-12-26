@@ -22,7 +22,6 @@ import (
 
 	"github.com/virtual-db/vdb-mysql/internal/config"
 	"github.com/virtual-db/vdb-mysql/internal/control"
-	"github.com/virtual-db/vdb-mysql/internal/corehost"
 	"github.com/virtual-db/vdb-mysql/internal/ddl"
 	"github.com/virtual-db/vdb-mysql/internal/discovery"
 	"github.com/virtual-db/vdb-mysql/internal/grants"
@@ -72,8 +71,7 @@ var (
 )
 
 // newEnvironment builds the parts. Nothing starts until Run.
-func newEnvironment(cfg *config.Config, coreAPI core.DriverAPI, version string) (*environment, error) {
-	api := corehost.API(coreAPI)
+func newEnvironment(cfg *config.Config, api core.DriverAPI, version string) (*environment, error) {
 	eng, err := engine.New(engine.Settings{Source: cfg.Source, Release: mysqldRelease(), CollationsUnderTest: cfg.CollationsUnderTest,
 		InsertBatch: cfg.InsertBatch, WriteBatch: cfg.WriteBatch, AutoIncrementGap: cfg.AutoIncrementGap}, api)
 	if err != nil {
@@ -85,7 +83,7 @@ func newEnvironment(cfg *config.Config, coreAPI core.DriverAPI, version string) 
 }
 
 // Source returns the Source reader vdb-core reads through.
-func (s *environment) Source() core.Source { return corehost.Source(s.eng.Source()) }
+func (s *environment) Source() core.Source { return s.eng.Source() }
 
 // MemoryProbe returns the resident memory of vdb-mysql and mysqld together.
 func (s *environment) MemoryProbe() (uint64, error) { return supervisor.MemoryProbe(s.sup)() }
