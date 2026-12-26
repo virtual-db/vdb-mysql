@@ -8,7 +8,7 @@ This repository assembles VDB for MySQL and is the only one that publishes it (D
 
 | Part | What it is |
 |---|---|
-| `main.go` | Wires `vdb-core` and `vdb-mysql-engine` (the engine: supervision, the plug-in protocol, the Source adapter, identity, discovery) |
+| `main.go`, `environment.go`, `internal/` | The orchestrator: starts and stops everything, manages `mysqld`, its accounts and its tables, and joins `vdb-core` to `vdb-mysql-engine` (storage) and `vdb-mysql-daemon` (logins, the plug-in socket) |
 | `Dockerfile` | Builds MySQL 8.4 and `vdb.so` from source (`vdb-mysql-plugins` at the tag in `PLUGINS_REF`, and the MySQL release it names) and `vdb-mysql`, into the image |
 | `oracle/` | The oracle and the safety checker; every release runs them against the exact image it publishes |
 
@@ -61,5 +61,5 @@ general log, which fails if VDB sent the Source anything but its read-only shape
 
 `make image` builds the image and the reference from the pinned plug-ins tag, `make image-local` from
 `../vdb-mysql-plugins`; `make oracle` runs the oracle against them (`oracle/run.sh`, ports 13306 to 13308).
-A cold build compiles `mysqld` and takes a while; later builds reuse Docker's cache. Requires Go 1.27.4 and Docker. How the engine works is in `vdb-mysql-engine/docs/`. Detailed suites live in
+A cold build compiles `mysqld` and takes a while; later builds reuse Docker's cache. Requires Go 1.27.4 and Docker. How VDB for MySQL works is in `vdb-mysql-engine/docs/`. Detailed suites live in
 `vdb-tests`. Licence: Elastic License 2.0 (`LICENSE.md`).
