@@ -22,7 +22,7 @@
 # Build the debug variant with --build-arg VARIANT=debug.
 
 ARG BASE=oraclelinux:10-slim
-ARG PLUGINS_REF=v0.1.0-alpha.7
+ARG PLUGINS_REF=d6dc13da846f2082e363df8f7f1320ff481e54ee
 ARG MYSQL_RELEASE=
 
 FROM scratch AS plugins-src

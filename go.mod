@@ -3,13 +3,12 @@ module github.com/virtual-db/vdb-mysql
 go 1.27.4
 
 require (
-	github.com/virtual-db/vdb-core v0.1.0-alpha.6
-	github.com/virtual-db/vdb-mysql-engine v0.1.0-alpha.7
+	github.com/virtual-db/vdb-core v0.1.0-alpha.6.0.20261227034142-85981abdc7fb
+	github.com/virtual-db/vdb-mysql-engine v0.1.0-alpha.7.0.20261227035421-92c6dd4223b7
 )
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
-	github.com/AnqorDX/dispatch v0.0.1-alpha-1 // indirect
 	github.com/AnqorDX/pipeline v0.0.1-alpha-1 // indirect
 	github.com/go-sql-driver/mysql v1.10.2 // indirect
 	github.com/golang/glog v1.2.5 // indirect
