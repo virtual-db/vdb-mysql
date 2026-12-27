@@ -3,24 +3,37 @@ module github.com/virtual-db/vdb-mysql
 go 1.27.4
 
 require (
-	github.com/virtual-db/vdb-core v0.1.0-alpha.6.0.20261227034142-85981abdc7fb
-	github.com/virtual-db/vdb-mysql-engine v0.1.0-alpha.7.0.20261227035421-92c6dd4223b7
+	github.com/go-sql-driver/mysql v1.10.2
+	github.com/virtual-db/vdb-core v0.1.0-alpha.6
+	github.com/virtual-db/vdb-mysql-daemon v0.0.0-00010101000000-000000000000
+	github.com/virtual-db/vdb-mysql-engine v0.1.0-alpha.7
+	gopkg.in/yaml.v3 v3.0.1
+	vitess.io/vitess v0.24.5
 )
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/AnqorDX/pipeline v0.0.1-alpha-1 // indirect
-	github.com/go-sql-driver/mysql v1.10.2 // indirect
 	github.com/golang/glog v1.2.5 // indirect
 	github.com/lmittmann/tint v1.2.1 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/planetscale/vtprotobuf v0.6.1-0.20250313105119-ba97887b0a25 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/tidwall/btree v1.8.2 // indirect
+	github.com/virtual-db/vdb-core/types v0.0.0 // indirect
+	github.com/virtual-db/vdb-mysql-storage v0.0.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f // indirect
 	google.golang.org/grpc v1.85.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
-	vitess.io/vitess v0.24.5 // indirect
 )
+
+replace github.com/virtual-db/vdb-mysql-engine => ../vdb-mysql-engine
+
+replace github.com/virtual-db/vdb-mysql-storage => ../vdb-mysql-storage
+
+replace github.com/virtual-db/vdb-mysql-daemon => ../vdb-mysql-daemon
+
+replace github.com/virtual-db/vdb-core/types => ../vdb-core/types
+
+replace github.com/virtual-db/vdb-core => ../vdb-core
