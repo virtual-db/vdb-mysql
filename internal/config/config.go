@@ -220,8 +220,7 @@ func LoadFrom(env func(string) (string, bool), readFile func(string) ([]byte, er
 			}
 		}
 	}
-	s.TLSFingerprint = strings.ToLower(strings.ReplaceAll(l.str("source_tls_fingerprint", ""), ":", ""))
-	s.CADir = l.str("ca_dir", "/usr/share/vdb/ca")
+	s.SSLCA = l.str("source_ssl_ca", "")
 	s.EnvID = l.str("env_id", host)
 	s.MaxConnections = l.integer(&e, "source_max_connections", class.SourceMaxConnections)
 	s.ConnectWait = l.duration(&e, "source_connect_wait", 5*time.Second)

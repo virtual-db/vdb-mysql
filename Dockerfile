@@ -107,7 +107,6 @@ FROM base AS runtime
 COPY --from=collations /proven /usr/share/vdb/collations-proven
 COPY --from=go /vdb-mysql /usr/local/bin/vdb-mysql
 COPY --from=template /usr/share/vdb/template /usr/share/vdb/template
-COPY ca/ /usr/share/vdb/ca/
 COPY --from=mysql /out/usr/local/mysql/share/vdb/ /usr/share/vdb/licenses/
 RUN mkdir -p /var/lib/vdb/mysql /var/lib/vdb/tmp /var/lib/vdb/files /var/lib/vdb/plugins /run/vdb /etc/vdb \
     && chown -R vdb /var/lib/vdb /run/vdb
