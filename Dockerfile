@@ -11,7 +11,8 @@
 #                configured and built; cached, so it rebuilds only when that
 #                release or the plug-ins' build scripts change
 #   mysql        vdb.so built into that tree, installed into /usr/local/mysql
-#   go           the vdb-mysql binary (vdb-core and vdb-mysql-engine from go.mod)
+#   go           the vdb-mysql binary, with vdb-core and the engine, storage and
+#                daemon libraries at the versions go.mod requires
 #   collations   fails the build unless the engine's proven.yaml covers the
 #                mysqld release (vdb-mysql check-collations)
 #   base         oraclelinux:10-slim with mysqld and the user vdb
@@ -22,7 +23,7 @@
 # Build the debug variant with --build-arg VARIANT=debug.
 
 ARG BASE=oraclelinux:10-slim
-ARG PLUGINS_REF=v0.1.0-alpha.7
+ARG PLUGINS_REF=v0.1.0-alpha.8
 ARG MYSQL_RELEASE=
 
 FROM scratch AS plugins-src
@@ -53,10 +54,11 @@ COPY --from=plugins-src /COPYING /out/usr/local/mysql/share/vdb/COPYING
 COPY --from=plugins-src /docs/source-offer.md /out/usr/local/mysql/share/vdb/source-offer.md
 
 FROM golang:1.27.4 AS go
-WORKDIR /build
+WORKDIR /src/vdb-mysql
 COPY go.mod go.sum ./
 RUN go mod download
-COPY main.go ./
+COPY *.go ./
+COPY internal/ internal/
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /vdb-mysql .
 
@@ -100,7 +102,6 @@ FROM base AS runtime
 COPY --from=collations /proven /usr/share/vdb/collations-proven
 COPY --from=go /vdb-mysql /usr/local/bin/vdb-mysql
 COPY --from=template /usr/share/vdb/template /usr/share/vdb/template
-COPY ca/ /usr/share/vdb/ca/
 COPY --from=mysql /out/usr/local/mysql/share/vdb/ /usr/share/vdb/licenses/
 RUN mkdir -p /var/lib/vdb/mysql /var/lib/vdb/tmp /var/lib/vdb/files /var/lib/vdb/plugins /run/vdb /etc/vdb \
     && chown -R vdb /var/lib/vdb /run/vdb

@@ -25,6 +25,9 @@ jobs:
           go-version-file: go.mod
       - name: gofmt
         run: test -z "$(gofmt -l .)"
+      - name: the product imports storage only through its engine
+        run: |
+          test -z "$(go list -f '{{join .Imports "\n"}}{{"\n"}}{{join .TestImports "\n"}}' ./... | grep vdb-mysql-storage)"
       - name: vet
         run: |
           go vet ./...
