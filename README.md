@@ -54,7 +54,7 @@ general log, which fails if VDB sent the Source anything but its read-only shape
 |---|---|
 | `docs/installation.md` | The image, the service account and its grants |
 | `docs/configuration.md` | Every `VDB_*` setting |
-| `docs/tls.md` | TLS to the Source with nothing to set up; pinning a self-signed Source |
+| `docs/tls.md` | TLS to the Source, what is and is not verified, and TLS from clients |
 | `docs/known-limitations.md` | What VDB does differently from InnoDB, and why |
 
 ## Development

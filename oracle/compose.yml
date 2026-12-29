@@ -53,6 +53,7 @@ services:
       VDB_ENV_ID: vdb-oracle
       VDB_LOG_FORMAT: text
       VDB_SCHEMA_POLL: 1s
+      VDB_SOURCE_SSL_CA: /usr/share/vdb/ca/ca.pem
     ports:
       - "13306:3306"
     volumes:
