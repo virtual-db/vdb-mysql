@@ -11,9 +11,8 @@
 #                configured and built; cached, so it rebuilds only when that
 #                release or the plug-ins' build scripts change
 #   mysql        vdb.so built into that tree, installed into /usr/local/mysql
-#   go           the vdb-mysql binary (vdb-core and the engine, storage and daemon
-#                libraries from the local build contexts core-src, engine-src,
-#                storage-src and daemon-src until they are published)
+#   go           the vdb-mysql binary, with vdb-core and the engine, storage and
+#                daemon libraries at the versions go.mod requires
 #   collations   fails the build unless the engine's proven.yaml covers the
 #                mysqld release (vdb-mysql check-collations)
 #   base         oraclelinux:10-slim with mysqld and the user vdb
@@ -24,7 +23,7 @@
 # Build the debug variant with --build-arg VARIANT=debug.
 
 ARG BASE=oraclelinux:10-slim
-ARG PLUGINS_REF=69adb48aa4f1c3f01efb956c291bb4632ad56def
+ARG PLUGINS_REF=v0.1.0-alpha.8
 ARG MYSQL_RELEASE=
 
 FROM scratch AS plugins-src
@@ -56,10 +55,6 @@ COPY --from=plugins-src /docs/source-offer.md /out/usr/local/mysql/share/vdb/sou
 
 FROM golang:1.27.4 AS go
 WORKDIR /src/vdb-mysql
-COPY --from=core-src . /src/vdb-core/
-COPY --from=engine-src . /src/vdb-mysql-engine/
-COPY --from=storage-src . /src/vdb-mysql-storage/
-COPY --from=daemon-src . /src/vdb-mysql-daemon/
 COPY go.mod go.sum ./
 RUN go mod download
 COPY *.go ./
