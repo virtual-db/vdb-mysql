@@ -7,10 +7,12 @@
 # Releases build and test the production variant only; debug builds
 # (VARIANT=debug) are a local tool.
 #
-# Build once, test, promote: each platform builds on a native runner (no QEMU)
-# and pushes its image by digest only, untagged. The oracle runs against that
-# digest. Publish builds nothing: it tags a multi-platform index of the tested
-# digests. A failed release leaves only untagged images behind.
+# Build once, test, push: each platform builds on a native runner (no QEMU),
+# loads the image into that runner's Docker and runs the oracle against it
+# there. Only if every platform passes does publish push those same images
+# (never a rebuild). No image reaches the image repository before the oracle has
+# passed: the tested images travel to the publish job as workflow artifacts.
+# (The build cache below is written during the build.)
 #
 # Build cache: ghcr.io/virtual-db/vdb-mysql-buildcache, one tag per platform:
 #   release-amd64  also written by CI's Image check (same-repo PRs)
@@ -54,15 +56,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build the production image and push it by digest
-        id: build
+      - name: Build the production image
         uses: docker/build-push-action@v7
         with:
           context: .
           target: runtime
           platforms: linux/${{ matrix.arch }}
           build-args: VERSION=${{ github.ref_name }}
-          outputs: type=image,name=${{ env.GHCR_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          load: true
+          tags: vdb-mysql:release-${{ matrix.arch }}
           cache-from: type=registry,ref=${{ env.CACHE }}:release-${{ matrix.arch }}
           cache-to: type=registry,ref=${{ env.CACHE }}:release-${{ matrix.arch }},mode=max
       - name: Build the reference
@@ -72,10 +74,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: oracle/go.mod
-      - name: Oracle against the pushed image
+      - name: Oracle
         working-directory: oracle
         env:
-          VDB_IMAGE: ${{ env.GHCR_IMAGE }}@${{ steps.build.outputs.digest }}
+          VDB_IMAGE: vdb-mysql:release-${{ matrix.arch }}
           REFERENCE_IMAGE: vdb-mysql:reference
         run: ./run.sh -seeds-file seeds.txt
       - uses: actions/upload-artifact@v7
@@ -84,14 +86,15 @@ jobs:
           name: oracle-logs-${{ matrix.arch }}
           path: oracle/out/
           retention-days: 14
-      - name: Record the tested digest
+      - name: Save the tested image
         run: |
-          mkdir -p digests
-          echo "${{ steps.build.outputs.digest }}" > digests/${{ matrix.arch }}
+          mkdir -p images
+          docker image inspect -f '{{.Id}}' vdb-mysql:release-${{ matrix.arch }} > images/${{ matrix.arch }}.id
+          docker save -o images/${{ matrix.arch }}.tar vdb-mysql:release-${{ matrix.arch }}
       - uses: actions/upload-artifact@v7
         with:
-          name: digest-${{ matrix.arch }}
-          path: digests/
+          name: image-${{ matrix.arch }}
+          path: images/
           retention-days: 1
 
   publish:
@@ -105,7 +108,7 @@ jobs:
       HAS_VDBM: ${{ secrets.VDBM_REGISTRY_TOKEN != '' }}
     steps:
       - uses: actions/download-artifact@v8
-        with: { pattern: digest-*, path: digests, merge-multiple: true }
+        with: { pattern: image-*, path: images, merge-multiple: true }
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -131,9 +134,19 @@ jobs:
             type=ref,event=tag
             type=semver,pattern=v{{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') }}
             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
-      - name: Tag the tested digests as one multi-platform image
+      # The version tag holds one platform, then the other, until imagetools
+      # puts both under it.
+      - name: Push the tested images as one multi-platform image
         run: |
+          srcs=()
+          for arch in amd64 arm64; do
+            docker load -i "images/$arch.tar"
+            test "$(docker image inspect -f '{{.Id}}' "vdb-mysql:release-$arch")" = "$(cat "images/$arch.id")"
+            docker tag "vdb-mysql:release-$arch" "$GHCR_IMAGE:$GITHUB_REF_NAME"
+            digest=$(docker push "$GHCR_IMAGE:$GITHUB_REF_NAME" | tee /dev/stderr | sed -n 's/.*digest: \(sha256:[0-9a-f]*\).*/\1/p')
+            test -n "$digest"
+            srcs+=("$GHCR_IMAGE@$digest")
+          done
           tags=$(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON")
-          srcs=$(for f in digests/*; do printf '%s@%s ' "$GHCR_IMAGE" "$(cat "$f")"; done)
-          docker buildx imagetools create $tags $srcs
+          docker buildx imagetools create $tags "${srcs[@]}"
           docker buildx imagetools inspect "$GHCR_IMAGE:${{ github.ref_name }}"
