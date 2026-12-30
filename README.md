@@ -31,9 +31,10 @@ Images are published for `linux/amd64` and `linux/arm64` as `ghcr.io/virtual-db/
 Versions are plain git tags `vX.Y.Z` (and `oracle/vX.Y.Z` for the oracle module on the same commit); a tag starts
 nothing. Publishing a GitHub release for a tag runs `.github/workflows/release.yml`:
 
-1. **Oracle (amd64)** and **Oracle (arm64)**, in parallel on native runners: build the production image once, push it
-   by digest only (untagged), build the reference, and run the oracle against that digest.
-2. **Publish**, only if both pass: tag the two tested digests as one multi-architecture image. Nothing is rebuilt.
+1. **Oracle (amd64)** and **Oracle (arm64)**, in parallel on native runners: build the production image once, build
+   the reference, and run the oracle against that image on the runner. Nothing is pushed yet.
+2. **Publish**, only if both pass: push the two tested images and tag them as one multi-architecture image. Nothing is
+   rebuilt.
 
 The `mysqld` layers come from the build cache in `ghcr.io/virtual-db/vdb-mysql-buildcache` (one tag per
 architecture), so a release rebuilds only what changed. CI (`ci.yml`) runs Lint, Test and an `amd64` image build on
